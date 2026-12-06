@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>과학과 교사 자료실 · 호남고</title>
+<link rel="stylesheet" href="../common/style.css">
+</head>
+<body>
+<div class="demo-bar" id="demoBar" hidden><b>데모 모드</b> · 샘플 10권과 예시 출판사만 보입니다. 요청은 저장되지 않습니다.</div>
+<header class="head">
+  <div class="wrap">
+    <div class="mark" aria-hidden="true">호남<br>과학</div>
+    <div class="title">
+      <div class="en">HONAM SCIENCE · TEACHER LIBRARY</div>
+      <h1>과학과 교사 자료실<small>교직원 전용</small></h1>
+    </div>
+    <div class="who" id="who" hidden><a href="../" id="hubLink" style="color:#fff;font-weight:900">허브</a><span class="em" id="whoEmail"></span><button type="button" id="outBtn">로그아웃</button></div>
+  </div>
+</header>
+
+<!-- 로그인 전 -->
+<main class="gate" id="gate">
+  <div class="gate-box">
+    <div class="k">STAFF ONLY</div>
+    <h2>과학과 보유 교재 목록과<br>출판사 교사 자료 안내</h2>
+    <button type="button" class="btn solid gbtn" id="inBtn"><span class="g">G</span>학교 구글 계정으로 로그인</button>
+    <p class="line">호남고 계정(@honam.hs.kr)으로 로그인한 선생님만 볼 수 있습니다.</p>
+    <div class="msg" id="gateMsg" hidden></div>
+  </div>
+</main>
+
+<!-- 로그인 후 -->
+<main class="wrap" id="app" hidden>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tabBooks" aria-selected="true" aria-controls="pBooks">교재 목록<span class="n" id="nBooks"></span></button>
+    <button type="button" role="tab" id="tabPubs" aria-selected="false" aria-controls="pPubs">출판사 교사 자료실<span class="n" id="nPubs"></span></button>
+  </div>
+
+  <section class="panel" id="pBooks" role="tabpanel" aria-labelledby="tabBooks">
+    <p class="lead">이 목록은 과학과가 보유한 2022 개정 교재입니다. <b>파일은 공유하지 않으며</b>, 열람을 요청하시면 교무실에서 직접 보여 드립니다.</p>
+    <div class="tools">
+      <div class="q"><label for="fQ">검색 (제목·시리즈·과목)</label><input id="fQ" type="search" placeholder="예: 지구과학, 정답, 교사용" autocomplete="off"></div>
+      <div><label for="fField">분야</label><select id="fField"></select></div>
+      <div><label for="fPub">출판사</label><select id="fPub"></select></div>
+      <div><label for="fKind">종류</label><select id="fKind"></select></div>
+      <div><label for="fSeries">시리즈</label><select id="fSeries"></select></div>
+    </div>
+    <details class="mine" id="mine">
+      <summary>내 열람 요청 <span class="cnt" id="mineCnt"></span></summary>
+      <div id="mineBody"></div>
+    </details>
+    <div class="result-line"><span id="resultTxt"></span><button type="button" class="linkbtn" id="resetBtn" hidden>조건 모두 지우기</button></div>
+    <div class="colhead" aria-hidden="true"><span>교재</span><span>종류</span><span>쪽수</span><span></span></div>
+    <div id="bookList"><div class="loading">목록을 불러오는 중…</div></div>
+  </section>
+
+  <section class="panel" id="pPubs" role="tabpanel" aria-labelledby="tabPubs" hidden>
+    <p class="lead">교사용 PDF·문항 파일은 각 출판사 사이트에서 <b>교사 인증</b>을 거쳐 받을 수 있습니다. 시리즈 이름을 누르면 우리 과 보유 교재 목록으로 이동합니다.</p>
+    <div id="pubList"><div class="loading">출판사 정보를 불러오는 중…</div></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="reqForm">
+    <div class="dlg-h">열람 요청</div>
+    <div class="dlg-b" id="dlgBody">
+      <div class="bk" id="dlgBook"></div>
+      <div class="fld"><label for="rName">이름</label><input id="rName" required maxlength="20" autocomplete="name"></div>
+      <div class="fld"><label for="rWhen">희망 시기</label><input id="rWhen" required maxlength="60" placeholder="예: 12월 둘째 주 점심시간"></div>
+      <div class="fld"><label for="rMemo">메모 <em>(선택)</em></label><textarea id="rMemo" maxlength="300" placeholder="보고 싶은 단원·쪽 등"></textarea></div>
+      <div class="msg" id="dlgMsg" hidden></div>
+    </div>
+    <div class="dlg-f" id="dlgFoot">
+      <button type="button" class="btn" id="dlgCancel">취소</button>
+      <button type="submit" class="btn solid" id="dlgSend" value="send">요청 보내기</button>
+    </div>
+  </form>
+</dialog>
+
+<footer>제작 · 호남고 조영신</footer>
+
+<script>
+  // 모듈 로딩 실패(예: 파일을 더블클릭해 file://로 연 경우) 안내
+  setTimeout(function () {
+    if (window.__tlibReady) return;
+    var m = document.getElementById('gateMsg');
+    m.hidden = false;
+    m.textContent = location.protocol === 'file:'
+      ? '파일을 직접 열면 동작하지 않습니다. 웹 주소(https://…)로 접속하거나 로컬 웹서버로 열어 주세요.'
+      : '화면 스크립트를 불러오지 못했습니다. 새로고침해 주세요.';
+  }, 2500);
+</script>
+<script type="module">
+import { startAuth, IS_DEMO, isAdminEmail, esc, fmtTime } from './tlib-core.js';
+window.__tlibReady = true;
+
+const $ = id => document.getElementById(id);
+const FIELD_ORDER = ['통합과학', '물리', '화학', '생명', '지구'];
+
+/* ---------- 상태(데이터) ---------- */
+const state = {
+  user: null, store: null,
+  books: [], publishers: [], mine: [],
+  f: { q: '', field: '', pub: '', kind: '', series: '' },
+  tab: 'books', current: null
+};
+
+/* ---------- 로그인 ---------- */
+if (IS_DEMO) { $('demoBar').hidden = false; $('hubLink').href = '../?demo=1'; }
+
+const auth = await startAuth({
+  onNotConfigured() {
+    showGateMsg('아직 Firebase 설정이 되어 있지 않습니다. 관리자는 <code>config.js</code>를 채워 주세요(README_설정.md). 화면 미리보기는 주소 끝에 <code>?demo=1</code>을 붙이세요.', 'info', true);
+  },
+  onError(m) { showGateMsg(m); },
+  onSignedOut(m) {
+    state.user = null; state.store = null;
+    $('app').hidden = true; $('who').hidden = true; $('gate').hidden = false;
+    if (m) showGateMsg(m);
+  },
+  onUser(user, store) {
+    state.user = user; state.store = store;
+    $('gate').hidden = true; $('app').hidden = false; $('who').hidden = false;
+    $('whoEmail').textContent = user.email; $('whoEmail').title = user.email;
+    if (isAdminEmail(user.email)) addAdminLink();
+    loadAll();
+  }
+});
+$('inBtn').onclick = () => { $('gateMsg').hidden = true; auth.signIn(); };
+$('outBtn').onclick = () => auth.signOut();
+
+function showGateMsg(text, kind, html) {
+  const m = $('gateMsg');
+  m.className = 'msg' + (kind ? ' ' + kind : '');
+  m[html ? 'innerHTML' : 'textContent'] = text;
+  m.hidden = false;
+}
+function addAdminLink() {
+  if ($('admLink')) return;
+  const a = document.createElement('a');
+  a.id = 'admLink'; a.href = 'admin.html' + (IS_DEMO ? '?demo=1' : '');
+  a.textContent = '관리'; a.style.cssText = 'color:#fff;font-weight:900';
+  $('hubLink').after(a);
+}
+
+/* ---------- 데이터 읽기 ---------- */
+async function loadAll() {
+  const s = state.store;
+  try {
+    const [books, pubs] = await Promise.all([s.listBooks(), s.listPublishers()]);
+    state.books = books.sort((a, b) => String(a.id || a._id).localeCompare(String(b.id || b._id), 'en', { numeric: true }));
+    state.publishers = pubs.sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || String(a.publisher).localeCompare(String(b.publisher), 'ko'));
+  } catch (e) {
+    $('bookList').innerHTML = `<div class="msg">목록을 읽지 못했습니다. 잠시 뒤 새로고침해 주세요. (${esc(e.code || e.message)})</div>`;
+    $('pubList').innerHTML = '';
+    return;
+  }
+  buildFilters();
+  renderBooks();
+  renderPubs();
+  loadMine();
+}
+async function loadMine() {
+  try { state.mine = await state.store.myRequests(state.user.email); }
+  catch (e) { state.mine = null; }
+  renderMine();
+}
+
+/* ---------- 필터 ---------- */
+function uniq(key, order) {
+  const set = [...new Set(state.books.map(b => b[key]).filter(Boolean))];
+  if (order) return [...order.filter(x => set.includes(x)), ...set.filter(x => !order.includes(x)).sort((a, b) => a.localeCompare(b, 'ko'))];
+  return set.sort((a, b) => a.localeCompare(b, 'ko'));
+}
+function fillSelect(el, label, values) {
+  el.innerHTML = `<option value="">${label}</option>` + values.map(v => `<option>${esc(v)}</option>`).join('');
+}
+function buildFilters() {
+  fillSelect($('fField'), '전체', uniq('field', FIELD_ORDER));
+  fillSelect($('fPub'), '전체', uniq('publisher'));
+  fillSelect($('fKind'), '전체', uniq('kind'));
+  fillSelect($('fSeries'), '전체', uniq('series'));
+  $('nBooks').textContent = state.books.length;
+  $('nPubs').textContent = state.publishers.length || '';
+}
+const bind = (id, key) => $(id).addEventListener('input', e => { state.f[key] = e.target.value; renderBooks(); });
+bind('fQ', 'q'); bind('fField', 'field'); bind('fPub', 'pub'); bind('fKind', 'kind'); bind('fSeries', 'series');
+$('resetBtn').onclick = () => { setFilters({ q: '', field: '', pub: '', kind: '', series: '' }); };
+function setFilters(f) {
+  state.f = { ...state.f, ...f };
+  $('fQ').value = state.f.q; $('fField').value = state.f.field; $('fPub').value = state.f.pub;
+  $('fKind').value = state.f.kind; $('fSeries').value = state.f.series;
+  renderBooks();
+}
+
+function filtered() {
+  const { q, field, pub, kind, series } = state.f;
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return state.books.filter(b => {
+    if (field && b.field !== field) return false;
+    if (pub && b.publisher !== pub) return false;
+    if (kind && b.kind !== kind) return false;
+    if (series && b.series !== series) return false;
+    if (words.length) {
+      const hay = `${b.title} ${b.series} ${b.subject}`.toLowerCase();
+      return words.every(w => hay.includes(w));
+    }
+    return true;
+  });
+}
+
+/* ---------- 렌더: 교재 목록 (시리즈별 묶음) ---------- */
+function renderBooks() {
+  const list = filtered();
+  const active = Object.values(state.f).some(v => v);
+  $('resetBtn').hidden = !active;
+  $('resultTxt').innerHTML = active
+    ? `<b>${list.length}</b>권 / 전체 ${state.books.length}권`
+    : `전체 <b>${state.books.length}</b>권 · 시리즈별로 묶어 보여 드립니다`;
+  if (!list.length) {
+    $('bookList').innerHTML = `<div class="none">${state.books.length ? '조건에 맞는 교재가 없습니다.' : '아직 등록된 교재가 없습니다.'}</div>`;
+    return;
+  }
+  const groups = new Map();
+  for (const b of list) {
+    const k = b.series || '(시리즈 없음)';
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(b);
+  }
+  $('bookList').innerHTML = [...groups].map(([series, items]) => {
+    const pubs = [...new Set(items.map(b => b.publisher).filter(Boolean))].join(' · ');
+    const fields = [...new Set(items.map(b => b.field).filter(Boolean))].join(' · ');
+    return `<section class="group">
+      <div class="ghead"><h3>${esc(series)}</h3><span class="meta">${esc(pubs)}${fields ? ' / ' + esc(fields) : ''}</span><span class="c">${items.length}권</span></div>
+      <ul class="rows">${items.map(rowHTML).join('')}</ul>
+    </section>`;
+  }).join('');
+}
+function rowHTML(b) {
+  const id = esc(b.id || b._id);
+  const pages = b.pages ? `${b.pages}쪽` : '';
+  return `<li class="row">
+    <div class="tcell">
+      <div class="tt">${esc(b.title)}</div>
+      <div class="sub">${esc(b.subject)}${b.publisher ? ' · ' + esc(b.publisher) : ''}</div>
+      ${b.note ? `<div class="warn"><i>주의</i><span>${esc(b.note)}</span></div>` : ''}
+    </div>
+    <div class="kind">${esc(b.kind)}<span class="pgm">${pages ? ' · ' + pages : ''}</span></div>
+    <div class="pg">${pages}</div>
+    <div class="act"><button type="button" class="btn sm" data-req="${id}">열람 요청</button></div>
+  </li>`;
+}
+$('bookList').addEventListener('click', e => {
+  const btn = e.target.closest('[data-req]');
+  if (btn) openRequest(btn.dataset.req);
+});
+
+/* ---------- 렌더: 내 요청 ---------- */
+function renderMine() {
+  const m = state.mine;
+  if (m === null) { $('mineCnt').textContent = ''; $('mineBody').innerHTML = '<p class="empty">요청 내역을 불러오지 못했습니다.</p>'; return; }
+  const sorted = [...m].sort((a, b) => (b.createdAt?.toDate?.() || 0) - (a.createdAt?.toDate?.() || 0));
+  const wait = sorted.filter(r => r.status !== '완료').length;
+  $('mineCnt').textContent = sorted.length ? `${sorted.length}건${wait ? ` · 대기 ${wait}` : ''}` : '없음';
+  $('mineBody').innerHTML = sorted.length
+    ? `<ul>${sorted.map(r => `<li><span class="st ${r.status === '완료' ? 'done' : 'wait'}">${esc(r.status || '대기')}</span><span class="t">${esc(r.bookTitle)}</span><span class="w">${esc(r.when)} · ${fmtTime(r.createdAt)} 요청</span></li>`).join('')}</ul>`
+    : '<p class="empty">아직 낸 요청이 없습니다. 교재 옆 [열람 요청]을 누르세요.</p>';
+}
+
+/* ---------- 열람 요청 대화상자 ---------- */
+const dlg = $('dlg');
+function openRequest(id) {
+  const b = state.books.find(x => (x.id || x._id) === id);
+  if (!b) return;
+  state.current = b;
+  $('dlgBook').innerHTML = `${esc(b.title)}<small>${esc(b.subject)} · ${esc(b.kind)}${b.publisher ? ' · ' + esc(b.publisher) : ''}</small>`;
+  if (!$('rName').value) $('rName').value = state.user.name || '';
+  $('rWhen').value = ''; $('rMemo').value = '';
+  $('dlgMsg').hidden = true;
+  setDlgDone(false);
+  dlg.showModal();
+  ($('rName').value ? $('rWhen') : $('rName')).focus();
+}
+function setDlgDone(done) {
+  for (const el of $('dlgBody').querySelectorAll('.fld')) el.hidden = done;
+  $('dlgSend').hidden = done;
+  $('dlgCancel').textContent = done ? '닫기' : '취소';
+  const old = $('dlgBody').querySelector('.done-msg');
+  if (old) old.remove();
+  if (done) $('dlgBody').insertAdjacentHTML('beforeend', '<div class="done-msg">요청이 전달되었습니다. 과학과(조영신)에서 연락드립니다.</div>');
+}
+$('dlgCancel').onclick = () => dlg.close();
+$('reqForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = state.current;
+  const name = $('rName').value.trim(), when = $('rWhen').value.trim(), memo = $('rMemo').value.trim();
+  if (!name || !when) return;
+  $('dlgSend').disabled = true;
+  try {
+    await state.store.addRequest({ bookId: b.id || b._id, bookTitle: b.title, email: state.user.email, name, when, memo });
+    setDlgDone(true);
+    loadMine();
+  } catch (err) {
+    const m = $('dlgMsg'); m.hidden = false; m.className = 'msg';
+    m.textContent = '요청을 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (' + (err.code || err.message) + ')';
+  } finally { $('dlgSend').disabled = false; }
+});
+
+/* ---------- 렌더: 출판사 ---------- */
+function renderPubs() {
+  const P = state.publishers;
+  if (!P.length) { $('pubList').innerHTML = '<div class="none">출판사 안내가 아직 등록되지 않았습니다.</div>'; return; }
+  const seriesCount = new Map();
+  state.books.forEach(b => seriesCount.set(b.series, (seriesCount.get(b.series) || 0) + 1));
+  $('pubList').innerHTML = P.map((p, i) => {
+    const url = /^https?:\/\//i.test(p.url || '') ? p.url : '';
+    const mats = Array.isArray(p.materials) ? p.materials.filter(Boolean) : [];
+    const ser = Array.isArray(p.series) ? p.series.filter(Boolean) : [];
+    const rows = [];
+    if (p.auth) rows.push(['교사 인증', esc(p.auth)]);
+    if (mats.length) rows.push(['받을 수 있는 자료', `<ul>${mats.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`]);
+    if (p.sample_book) rows.push(['견본책 신청', esc(p.sample_book)]);
+    if (ser.length) rows.push(['우리 보유 시리즈', ser.map(s => {
+      const n = seriesCount.get(s) || 0;
+      return n
+        ? `<button type="button" class="ser" data-series="${esc(s)}">${esc(s)}<span class="k">${n}권</span></button>`
+        : `<button type="button" class="ser out" data-search="${esc(s)}" title="이름이 정확히 같은 시리즈가 없어 검색어로 찾습니다">${esc(s)}</button>`;
+    }).join('')]);
+    if (p.note) rows.push(['비고', esc(p.note)]);
+    return `<article class="pub">
+      <div class="side">
+        <div class="pn">${String(i + 1).padStart(2, '0')} · ${esc(p.publisher)}</div>
+        <h3>${esc(p.site || p.publisher)}</h3>
+        ${url ? `<a class="go" href="${esc(url)}" target="_blank" rel="noopener noreferrer">사이트 열기 &rarr;</a>` : '<span class="nolink">공식 사이트 확인되지 않음</span>'}
+        ${p.verified === false ? '<div><span class="chk">확인 필요</span></div>' : ''}
+      </div>
+      <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('') || '<dt>안내</dt><dd>세부 정보 준비 중</dd>'}</dl>
+    </article>`;
+  }).join('');
+}
+$('pubList').addEventListener('click', e => {
+  const s = e.target.closest('[data-series]'), q = e.target.closest('[data-search]');
+  if (!s && !q) return;
+  setFilters(s ? { q: '', field: '', pub: '', kind: '', series: s.dataset.series }
+               : { q: q.dataset.search, field: '', pub: '', kind: '', series: '' });
+  showTab('books');
+  window.scrollTo({ top: 0 });
+});
+
+/* ---------- 탭 ---------- */
+function showTab(t) {
+  state.tab = t;
+  $('tabBooks').setAttribute('aria-selected', t === 'books');
+  $('tabPubs').setAttribute('aria-selected', t === 'pubs');
+  $('pBooks').hidden = t !== 'books';
+  $('pPubs').hidden = t !== 'pubs';
+}
+$('tabBooks').onclick = () => showTab('books');
+$('tabPubs').onclick = () => showTab('pubs');
+if (new URLSearchParams(location.search).get('tab') === 'pubs') showTab('pubs');
+</script>
+</body>
+</html>

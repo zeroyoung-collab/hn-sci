@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>2027학년도 과학과 교사 허브 · 호남고</title>
+<link rel="stylesheet" href="common/style.css">
+<link rel="stylesheet" href="common/hub.css">
+</head>
+<body>
+<div class="demo-bar" id="demoBar" hidden><b>데모 모드</b> · 예시 메뉴만 보입니다. 저장되지 않습니다.</div>
+<header class="head">
+  <div class="wrap">
+    <div class="mark" aria-hidden="true">호남<br>과학</div>
+    <div class="title">
+      <div class="en">HONAM SCIENCE · TEACHER HUB</div>
+      <h1>2027학년도 과학과<small>교사 전용</small></h1>
+    </div>
+    <div class="who" id="who" hidden><span class="em" id="whoEmail"></span><button type="button" id="outBtn">로그아웃</button></div>
+  </div>
+</header>
+
+<!-- 로그인 전: 제목·로그인 버튼만 -->
+<main class="gate" id="gate">
+  <div class="gate-box">
+    <div class="k">STAFF ONLY</div>
+    <h2>2027학년도<br>과학과 교사 허브</h2>
+    <button type="button" class="btn solid gbtn" id="inBtn"><span class="g">G</span>학교 구글 계정으로 로그인</button>
+    <p class="line">호남고 계정(@honam.hs.kr)으로 로그인한 선생님만 볼 수 있습니다.</p>
+    <div class="msg" id="gateMsg" hidden></div>
+  </div>
+</main>
+
+<!-- 로그인 후 -->
+<main class="wrap" id="app" hidden>
+  <div class="hub">
+    <section aria-labelledby="menuH">
+      <div class="hub-k"><h2 id="menuH">MENU</h2><span class="c" id="menuCnt"></span></div>
+      <div id="menuBox"><div class="loading">메뉴를 불러오는 중…</div></div>
+    </section>
+    <aside class="cover" aria-label="허브 안내">
+      <div class="yr"><b>2027</b><span>학년도 과학과 교사 허브</span></div>
+      <dl>
+        <dt>로그인</dt>
+        <dd>여기서 한 번 로그인하면 허브 안의 자료실도 다시 로그인하지 않고 열립니다.</dd>
+        <dt>이용 범위</dt>
+        <dd>호남고 계정으로 로그인한 교직원만 볼 수 있습니다. 주소를 학생에게 공유하지 마세요.</dd>
+        <dt>메뉴</dt>
+        <dd>필요한 자료가 생기면 과학과에서 메뉴를 추가합니다. 문의는 조영신 선생님께.</dd>
+      </dl>
+    </aside>
+  </div>
+</main>
+
+<footer>제작 · 호남고 조영신</footer>
+
+<script>
+  // 모듈 로딩 실패(예: 파일을 더블클릭해 file://로 연 경우) 안내
+  setTimeout(function () {
+    if (window.__hubReady) return;
+    var m = document.getElementById('gateMsg');
+    m.hidden = false;
+    m.textContent = location.protocol === 'file:'
+      ? '파일을 직접 열면 동작하지 않습니다. 웹 주소(https://…)로 접속하거나 로컬 웹서버로 열어 주세요.'
+      : '화면 스크립트를 불러오지 못했습니다. 새로고침해 주세요.';
+  }, 2500);
+</script>
+<script type="module">
+import { startAuth, IS_DEMO, isAdminEmail, esc, sortLinks, linkTarget } from './common/hub-data.js';
+window.__hubReady = true;
+
+const $ = id => document.getElementById(id);
+const state = { user: null, store: null, links: [] };
+
+if (IS_DEMO) $('demoBar').hidden = false;
+
+const auth = await startAuth({
+  onNotConfigured() {
+    showGateMsg('아직 Firebase 설정이 되어 있지 않습니다. 관리자는 <code>config.js</code>를 채워 주세요(README_설정.md). 화면 미리보기는 주소 끝에 <code>?demo=1</code>을 붙이세요.', 'info', true);
+  },
+  onError(m) { showGateMsg(m); },
+  onSignedOut(m) {
+    state.user = null; state.store = null;
+    $('app').hidden = true; $('who').hidden = true; $('gate').hidden = false;
+    if (m) showGateMsg(m);
+  },
+  onUser(user, store) {
+    state.user = user; state.store = store;
+    $('gate').hidden = true; $('app').hidden = false; $('who').hidden = false;
+    $('whoEmail').textContent = user.email; $('whoEmail').title = user.email;
+    if (isAdminEmail(user.email) || user.demo) addAdminLink();
+    loadLinks();
+  }
+});
+$('inBtn').onclick = () => { $('gateMsg').hidden = true; auth.signIn(); };
+$('outBtn').onclick = () => auth.signOut();
+
+function showGateMsg(text, kind, html) {
+  const m = $('gateMsg');
+  m.className = 'msg' + (kind ? ' ' + kind : '');
+  m[html ? 'innerHTML' : 'textContent'] = text;
+  m.hidden = false;
+}
+function addAdminLink() {
+  if ($('admLink')) return;
+  const a = document.createElement('a');
+  a.id = 'admLink'; a.href = 'admin.html' + (IS_DEMO ? '?demo=1' : '');
+  a.textContent = '관리'; a.style.cssText = 'color:#fff;font-weight:900';
+  $('who').prepend(a);
+}
+
+/* ---------- 데이터 ---------- */
+async function loadLinks() {
+  try {
+    state.links = sortLinks((await state.store.listLinks()).filter(l => l.enabled !== false && linkTarget(l.url)));
+  } catch (e) {
+    $('menuBox').innerHTML = `<div class="msg">메뉴를 읽지 못했습니다. 잠시 뒤 새로고침해 주세요. (${esc(e.code || e.message)})</div>`;
+    return;
+  }
+  renderMenu();
+}
+
+/* ---------- 렌더 ---------- */
+function renderMenu() {
+  const L = state.links;
+  $('menuCnt').innerHTML = L.length ? `<b>${L.length}</b>개` : '';
+  if (!L.length) {
+    const adm = isAdminEmail(state.user.email) || state.user.demo;
+    $('menuBox').innerHTML = `<div class="hub-empty">아직 등록된 메뉴가 없습니다.${adm
+      ? ` <a href="admin.html${IS_DEMO ? '?demo=1' : ''}">관리 화면</a>에서 [기본 메뉴 만들기]를 눌러 주세요.` : ''}</div>`;
+    return;
+  }
+  $('menuBox').innerHTML = `<ol class="menu${L.length === 1 ? ' solo' : ''}">${L.map(itemHTML).join('')}</ol>`;
+}
+function itemHTML(l, i) {
+  const t = linkTarget(l.url);
+  if (!t) return '';
+  const ext = t.external ? ' target="_blank" rel="noopener noreferrer"' : '';
+  return `<li><a class="mi" href="${esc(t.href)}"${ext}>
+    <span class="no">${String(i + 1).padStart(2, '0')}</span>
+    <span class="bd">
+      ${l.tag ? `<span class="tg">${esc(l.tag)}</span>` : ''}
+      <strong>${esc(l.title)}${t.external ? '<span class="ext">새 창</span>' : ''}</strong>
+      ${l.desc ? `<span class="d">${esc(l.desc)}</span>` : ''}
+    </span>
+    <span class="go">열기 &rarr;</span>
+  </a></li>`;
+}
+</script>
+</body>
+</html>

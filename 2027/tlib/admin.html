@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>관리 · 과학과 교사 자료실</title>
+<link rel="stylesheet" href="../common/style.css">
+</head>
+<body>
+<div class="demo-bar" id="demoBar" hidden><b>데모 모드</b> · 업로드·처리 결과는 저장되지 않습니다(Firestore 미사용).</div>
+<header class="head">
+  <div class="wrap">
+    <div class="mark" aria-hidden="true">호남<br>과학</div>
+    <div class="title">
+      <div class="en">HONAM SCIENCE · TEACHER LIBRARY</div>
+      <h1>교사 자료실 관리<small>관리자 전용</small></h1>
+    </div>
+    <div class="who" id="who" hidden><a href="index.html" id="homeLink" style="color:#fff;font-weight:900">자료실</a><span class="em" id="whoEmail"></span><button type="button" id="outBtn">로그아웃</button></div>
+  </div>
+</header>
+
+<main class="gate" id="gate">
+  <div class="gate-box">
+    <div class="k">ADMIN</div>
+    <h2>교사 자료실 관리 화면</h2>
+    <button type="button" class="btn solid gbtn" id="inBtn"><span class="g">G</span>학교 구글 계정으로 로그인</button>
+    <p class="line">지정된 관리자 계정만 사용할 수 있습니다.</p>
+    <div class="msg" id="gateMsg" hidden></div>
+  </div>
+</main>
+
+<main class="wrap" id="app" hidden>
+  <section class="adm-sec">
+    <h2>열람 요청 관리</h2>
+    <div class="adm-box">
+      <div class="reqbar">
+        <div class="pending" id="pending"></div>
+        <button type="button" class="btn sm" id="reloadBtn">새로고침</button>
+        <div class="seg" role="group" aria-label="상태 보기">
+          <button type="button" data-f="all" aria-pressed="true">전체</button>
+          <button type="button" data-f="대기" aria-pressed="false">대기</button>
+          <button type="button" data-f="완료" aria-pressed="false">완료</button>
+        </div>
+      </div>
+      <div id="reqList"><div class="loading">불러오는 중…</div></div>
+    </div>
+  </section>
+
+  <section class="adm-sec">
+    <h2>데이터 업로드</h2>
+    <div class="adm-box">
+      <p class="lead">JSON 파일을 고르면 건수를 먼저 보여 줍니다. [업로드]를 눌러야 Firestore에 덮어씁니다. 원본 파일은 이 사이트 폴더에 두지 마세요(공개 저장소).</p>
+      <div class="up">
+        <div>
+          <h3>교재 목록 <small style="font-weight:700;color:var(--soft)">books.json → tlib_books</small></h3>
+          <p class="d">문서 ID = 각 교재의 id 필드(b001…)</p>
+          <input type="file" accept=".json,application/json" id="fileBooks">
+          <div class="prev" id="prevBooks"></div>
+        </div>
+        <div>
+          <h3>출판사 안내 <small style="font-weight:700;color:var(--soft)">publishers.json → tlib_publishers</small></h3>
+          <p class="d">문서 ID = 파일 순서대로 p01, p02… (id 필드가 있으면 그것 사용)</p>
+          <input type="file" accept=".json,application/json" id="filePubs">
+          <div class="prev" id="prevPubs"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>제작 · 호남고 조영신</footer>
+
+<script>
+  setTimeout(function () {
+    if (window.__tlibReady) return;
+    var m = document.getElementById('gateMsg');
+    m.hidden = false;
+    m.textContent = location.protocol === 'file:'
+      ? '파일을 직접 열면 동작하지 않습니다. 웹 주소(https://…)로 접속하거나 로컬 웹서버로 열어 주세요.'
+      : '화면 스크립트를 불러오지 못했습니다. 새로고침해 주세요.';
+  }, 2500);
+</script>
+<script type="module">
+import { startAuth, IS_DEMO, isAdminEmail, esc, fmtTime, COL } from './tlib-core.js';
+window.__tlibReady = true;
+
+const $ = id => document.getElementById(id);
+const state = { user: null, store: null, reqs: [], view: 'all', pending: {} };
+
+if (IS_DEMO) { $('demoBar').hidden = false; $('homeLink').href = 'index.html?demo=1'; }
+
+const auth = await startAuth({
+  onNotConfigured() { gateMsg('아직 Firebase 설정이 되어 있지 않습니다. <code>config.js</code>를 채워 주세요(README_설정.md). 미리보기는 <code>?demo=1</code>.', 'info', true); },
+  onError(m) { gateMsg(m); },
+  onSignedOut(m) {
+    $('app').hidden = true; $('who').hidden = true; $('gate').hidden = false;
+    if (m) gateMsg(m);
+  },
+  onUser(user, store) {
+    $('who').hidden = false; $('whoEmail').textContent = user.email;
+    if (!user.demo && !isAdminEmail(user.email)) {
+      $('gate').hidden = false; $('app').hidden = true;
+      $('inBtn').hidden = true;
+      gateMsg('관리자만 접근 가능합니다. <a href="index.html">교사 자료실로 이동</a>', '', true);
+      return;
+    }
+    state.user = user; state.store = store;
+    $('gate').hidden = true; $('app').hidden = false;
+    loadReqs();
+  }
+});
+$('inBtn').onclick = () => { $('gateMsg').hidden = true; auth.signIn(); };
+$('outBtn').onclick = () => auth.signOut();
+function gateMsg(t, kind, html) {
+  const m = $('gateMsg'); m.className = 'msg' + (kind ? ' ' + kind : '');
+  m[html ? 'innerHTML' : 'textContent'] = t; m.hidden = false;
+}
+
+/* ================= 열람 요청 ================= */
+async function loadReqs() {
+  $('reqList').innerHTML = '<div class="loading">불러오는 중…</div>';
+  try { state.reqs = await state.store.allRequests(); }
+  catch (e) { $('reqList').innerHTML = `<div class="msg">요청 목록을 읽지 못했습니다. (${esc(e.code || e.message)})</div>`; return; }
+  renderReqs();
+}
+function renderReqs() {
+  const wait = state.reqs.filter(r => r.status !== '완료').length;
+  $('pending').innerHTML = `대기 <b>${wait}</b>건 <span style="font-size:12.5px;color:var(--soft);font-weight:700">/ 전체 ${state.reqs.length}건</span>`;
+  const list = state.view === 'all' ? state.reqs : state.reqs.filter(r => (r.status || '대기') === state.view);
+  if (!list.length) { $('reqList').innerHTML = '<div class="none">해당하는 요청이 없습니다.</div>'; return; }
+  $('reqList').innerHTML = list.map(r => {
+    const done = r.status === '완료';
+    return `<div class="rq ${done ? '' : 'is-wait'}">
+      <div><div class="t">${esc(r.bookTitle)}</div><div class="s">${esc(r.bookId)} · ${fmtTime(r.createdAt)} 요청</div>
+        ${r.memo ? `<div class="memo">메모: ${esc(r.memo)}</div>` : ''}</div>
+      <div><div class="t" style="font-size:13.5px">${esc(r.name)}</div><div class="s" style="word-break:break-all">${esc(r.email)}</div></div>
+      <div><div class="s">희망 시기</div><div style="font-size:13.5px;font-weight:700">${esc(r.when)}</div></div>
+      <div class="acts"><span class="st ${done ? 'done' : 'wait'}">${esc(r.status || '대기')}</span>
+        ${done ? `<button type="button" class="btn sm" data-act="undo" data-id="${esc(r._id)}">대기로</button>`
+               : `<button type="button" class="btn sm solid" data-act="done" data-id="${esc(r._id)}">완료 처리</button>`}
+        <button type="button" class="btn sm danger" data-act="del" data-id="${esc(r._id)}">삭제</button></div>
+    </div>`;
+  }).join('');
+}
+$('reqList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const id = b.dataset.id, act = b.dataset.act;
+  const r = state.reqs.find(x => x._id === id);
+  if (act === 'del' && !confirm(`이 요청을 삭제할까요?\n${r ? r.bookTitle + ' / ' + r.name : ''}`)) return;
+  b.disabled = true;
+  try {
+    if (act === 'del') await state.store.deleteRequest(id);
+    else await state.store.setRequestStatus(id, act === 'done' ? '완료' : '대기');
+    await loadReqs();
+  } catch (err) { alert('처리하지 못했습니다: ' + (err.code || err.message)); b.disabled = false; }
+});
+$('reloadBtn').onclick = loadReqs;
+document.querySelector('.seg').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  state.view = b.dataset.f;
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  renderReqs();
+});
+
+/* ================= 업로드 ================= */
+const KINDS = {
+  books: {
+    col: COL.books, box: 'prevBooks', input: 'fileBooks',
+    // books.json: 배열, 각 항목 id 필수
+    prepare(arr) {
+      const errs = [], seen = new Set(), items = [];
+      arr.forEach((b, i) => {
+        if (!b || typeof b !== 'object') { errs.push(`${i + 1}번째 항목이 객체가 아님`); return; }
+        const id = String(b.id || '').trim();
+        if (!id) { errs.push(`${i + 1}번째 항목에 id 없음`); return; }
+        if (/[\/]/.test(id)) { errs.push(`id에 / 사용 불가: ${id}`); return; }
+        if (seen.has(id)) { errs.push(`id 중복: ${id}`); return; }
+        if (!b.title) errs.push(`${id}: title 없음`);
+        seen.add(id);
+        items.push({ id, data: { ...b, id } });
+      });
+      return { items, errs };
+    }
+  },
+  pubs: {
+    col: COL.publishers, box: 'prevPubs', input: 'filePubs',
+    prepare(arr) {
+      const errs = [], seen = new Set(), items = [];
+      arr.forEach((p, i) => {
+        if (!p || typeof p !== 'object') { errs.push(`${i + 1}번째 항목이 객체가 아님`); return; }
+        if (!p.publisher) errs.push(`${i + 1}번째 항목에 publisher 없음`);
+        const id = String(p.id || 'p' + String(i + 1).padStart(2, '0'));
+        if (seen.has(id)) { errs.push(`id 중복: ${id}`); return; }
+        seen.add(id);
+        const data = {
+          ...p, order: i,
+          materials: Array.isArray(p.materials) ? p.materials : (p.materials ? [String(p.materials)] : []),
+          series: Array.isArray(p.series) ? p.series : (p.series ? [String(p.series)] : []),
+          verified: p.verified === true
+        };
+        items.push({ id, data });
+      });
+      return { items, errs };
+    }
+  }
+};
+
+for (const [key, K] of Object.entries(KINDS)) {
+  $(K.input).addEventListener('change', async e => {
+    const f = e.target.files[0]; const box = $(K.box);
+    state.pending[key] = null;
+    if (!f) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="loading" style="padding:8px 0">파일 확인 중…</div>';
+    let arr;
+    try { arr = JSON.parse((await f.text()).replace(/^﻿/, '')); }
+    catch (err) { box.innerHTML = `<p class="err">JSON 형식이 아닙니다: ${esc(err.message)}</p>`; return; }
+    if (!Array.isArray(arr)) { box.innerHTML = '<p class="err">파일 맨 바깥이 [ ... ] 배열이어야 합니다.</p>'; return; }
+    const { items, errs } = K.prepare(arr);
+    let existing = [];
+    try { existing = await state.store.listIds(K.col); }
+    catch (err) { box.innerHTML = `<p class="err">현재 데이터를 읽지 못했습니다: ${esc(err.code || err.message)}</p>`; return; }
+    const newIds = new Set(items.map(i => i.id)), ex = new Set(existing);
+    const add = items.filter(i => !ex.has(i.id)).length;
+    const over = items.length - add;
+    const stale = existing.filter(id => !newIds.has(id));
+    state.pending[key] = { items, stale };
+    const fatal = errs.some(x => !/title 없음|publisher 없음/.test(x));
+    box.innerHTML = `
+      <div><b>${esc(f.name)}</b> · ${arr.length}개 항목</div>
+      <table>
+        <tr><td>새로 추가</td><td>${add}</td></tr>
+        <tr><td>덮어쓰기(같은 ID)</td><td>${over}</td></tr>
+        <tr><td>현재 Firestore에만 있는 문서</td><td>${stale.length}</td></tr>
+      </table>
+      ${errs.length ? `<p class="err">확인할 점 ${errs.length}건: ${errs.slice(0, 5).map(esc).join(', ')}${errs.length > 5 ? ' …' : ''}</p>` : ''}
+      ${stale.length ? `<label class="opt"><input type="checkbox" data-sync="${key}"> <span>동기화: 새 파일에 없는 ${stale.length}건 삭제 (${stale.slice(0, 6).map(esc).join(', ')}${stale.length > 6 ? ' …' : ''})</span></label>` : ''}
+      <button type="button" class="btn solid sm" data-upload="${key}" ${fatal || !items.length ? 'disabled' : ''}>업로드</button>
+      <span class="ok" data-status="${key}"></span>`;
+  });
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-upload]'); if (!b) return;
+  const key = b.dataset.upload, K = KINDS[key], P = state.pending[key];
+  if (!P) return;
+  const sync = !!document.querySelector(`[data-sync="${key}"]`)?.checked;
+  const del = sync ? P.stale : [];
+  if (!confirm(`${K.col}에 ${P.items.length}건을 덮어씁니다.${del.length ? `\n새 파일에 없는 ${del.length}건은 삭제합니다.` : ''}\n진행할까요?`)) return;
+  const st = document.querySelector(`[data-status="${key}"]`);
+  b.disabled = true; st.className = 'ok'; st.textContent = ' 업로드 중…';
+  try {
+    await state.store.writeCollection(K.col, P.items, del, (n, t) => { st.textContent = ` ${n}/${t} 처리`; });
+    st.textContent = ` 완료: ${P.items.length}건 저장${del.length ? `, ${del.length}건 삭제` : ''}${IS_DEMO ? ' (데모 — 실제 저장 안 함)' : ''}`;
+    state.pending[key] = null;
+  } catch (err) {
+    st.className = 'err'; st.textContent = ' 실패: ' + (err.code || err.message) + ' (관리자 이메일이 firestore.rules에도 들어 있는지 확인)';
+    b.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

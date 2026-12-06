@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function honam() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.matches('.*@honam[.]hs[.]kr$');
+    }
+    function admin() { return honam() && request.auth.token.email in ['zeroyoung@honam.hs.kr']; }
+    // 허브 메뉴
+    match /hub_links/{id}       { allow read: if honam(); allow write: if admin(); }
+    // 교사 자료실
+    match /tlib_books/{id}      { allow read: if honam(); allow write: if admin(); }
+    match /tlib_publishers/{id} { allow read: if honam(); allow write: if admin(); }
+    match /tlib_requests/{id} {
+      allow create: if honam() && request.resource.data.email == request.auth.token.email
+                    && request.resource.data.status == '대기';
+      allow read: if admin() || (honam() && resource.data.email == request.auth.token.email);
+      allow update, delete: if admin();
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
