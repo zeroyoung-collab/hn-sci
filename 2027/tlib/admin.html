@@ -11,11 +11,7 @@
 <div class="demo-bar" id="demoBar" hidden><b>데모 모드</b> · 업로드·처리 결과는 저장되지 않습니다(Firestore 미사용).</div>
 <header class="head">
   <div class="wrap">
-    <div class="mark" aria-hidden="true">호남<br>과학</div>
-    <div class="title">
-      <div class="en">HONAM SCIENCE · TEACHER LIBRARY</div>
-      <h1>교사 자료실 관리<small>관리자 전용</small></h1>
-    </div>
+    <div class="brand"><b>호남고등학교 과학과</b> · 2027학년도 교사 허브</div>
     <div class="who" id="who" hidden><a href="index.html" id="homeLink" style="color:#fff;font-weight:900">자료실</a><span class="em" id="whoEmail"></span><button type="button" id="outBtn">로그아웃</button></div>
   </div>
 </header>
@@ -31,6 +27,10 @@
 </main>
 
 <main class="wrap" id="app" hidden>
+  <div class="ptitle">
+    <span class="lbl">관리자 전용</span>
+    <h1>교사 자료실 관리</h1>
+  </div>
   <section class="adm-sec">
     <h2>열람 요청 관리</h2>
     <div class="adm-box">
@@ -134,7 +134,7 @@ function renderReqs() {
     return `<div class="rq ${done ? '' : 'is-wait'}">
       <div><div class="t">${esc(r.bookTitle)}</div><div class="s">${esc(r.bookId)} · ${fmtTime(r.createdAt)} 요청</div>
         ${r.memo ? `<div class="memo">메모: ${esc(r.memo)}</div>` : ''}</div>
-      <div><div class="t" style="font-size:13.5px">${esc(r.name)}</div><div class="s" style="word-break:break-all">${esc(r.email)}</div></div>
+      <div><div class="t" style="font-size:13.5px">${esc(r.name)}</div><div class="s" style="overflow-wrap:anywhere">${esc(r.email)}</div></div>
       <div><div class="s">희망 시기</div><div style="font-size:13.5px;font-weight:700">${esc(r.when)}</div></div>
       <div class="acts"><span class="st ${done ? 'done' : 'wait'}">${esc(r.status || '대기')}</span>
         ${done ? `<button type="button" class="btn sm" data-act="undo" data-id="${esc(r._id)}">대기로</button>`

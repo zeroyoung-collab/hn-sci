@@ -12,11 +12,7 @@
 <div class="demo-bar" id="demoBar" hidden><b>데모 모드</b> · 예시 메뉴만 보입니다. 저장되지 않습니다.</div>
 <header class="head">
   <div class="wrap">
-    <div class="mark" aria-hidden="true">호남<br>과학</div>
-    <div class="title">
-      <div class="en">HONAM SCIENCE · TEACHER HUB</div>
-      <h1>2027학년도 과학과<small>교사 전용</small></h1>
-    </div>
+    <div class="brand"><b>호남고등학교 과학과</b> · 2027학년도 교사 허브</div>
     <div class="who" id="who" hidden><span class="em" id="whoEmail"></span><button type="button" id="outBtn">로그아웃</button></div>
   </div>
 </header>
@@ -34,13 +30,18 @@
 
 <!-- 로그인 후 -->
 <main class="wrap" id="app" hidden>
+  <div class="ptitle">
+    <span class="lbl">교사 전용</span>
+    <h1>2027학년도 과학과 교사 허브</h1>
+    <p>과학과 선생님이 쓰는 자료실과 업무 화면을 한곳에 모았습니다.</p>
+  </div>
   <div class="hub">
     <section aria-labelledby="menuH">
-      <div class="hub-k"><h2 id="menuH">MENU</h2><span class="c" id="menuCnt"></span></div>
+      <div class="hub-k"><h2 id="menuH">메뉴</h2><span class="c" id="menuCnt"></span></div>
       <div id="menuBox"><div class="loading">메뉴를 불러오는 중…</div></div>
     </section>
-    <aside class="cover" aria-label="허브 안내">
-      <div class="yr"><b>2027</b><span>학년도 과학과 교사 허브</span></div>
+    <aside class="notice" aria-labelledby="noticeH">
+      <h2 id="noticeH">이용 안내</h2>
       <dl>
         <dt>로그인</dt>
         <dd>여기서 한 번 로그인하면 허브 안의 자료실도 다시 로그인하지 않고 열립니다.</dd>
@@ -138,13 +139,12 @@ function itemHTML(l, i) {
   if (!t) return '';
   const ext = t.external ? ' target="_blank" rel="noopener noreferrer"' : '';
   return `<li><a class="mi" href="${esc(t.href)}"${ext}>
-    <span class="no">${String(i + 1).padStart(2, '0')}</span>
     <span class="bd">
       ${l.tag ? `<span class="tg">${esc(l.tag)}</span>` : ''}
       <strong>${esc(l.title)}${t.external ? '<span class="ext">새 창</span>' : ''}</strong>
       ${l.desc ? `<span class="d">${esc(l.desc)}</span>` : ''}
     </span>
-    <span class="go">열기 &rarr;</span>
+    <span class="go" aria-hidden="true"></span>
   </a></li>`;
 }
 </script>
