@@ -33,10 +33,8 @@
   .hero h1{ margin-top:14px; font-family:var(--serif); font-size:clamp(31px,4.4vw,45px); font-weight:900; letter-spacing:-.02em; line-height:1.16; animation:rise .7s var(--ease) .08s both; }
   .hero .sub{ margin-top:11px; font-size:13.5px; color:#70767f; max-width:560px; animation:rise .7s var(--ease) .16s both; }
   .yearwrap{ display:flex; align-items:center; gap:12px; background:#fff; border:1px solid var(--ink); padding:10px 15px; animation:rise .7s var(--ease) .22s both; }
-  .yearwrap .lab{ font-size:10.5px; font-weight:800; color:var(--gold-d); letter-spacing:.18em; }
-  .yearwrap .cur{ font-family:var(--serif); font-size:15px; font-weight:900; }
-  .yearwrap a{ font-size:12px; font-weight:800; color:var(--navy); border-left:1px solid var(--hair); padding-left:12px; }
-  .yearwrap a:hover{ text-decoration:underline; }
+  .yearwrap label{ font-size:10.5px; font-weight:800; color:var(--gold-d); letter-spacing:.18em; }
+  .yearwrap select{ font-family:var(--serif); font-size:15px; font-weight:900; color:var(--ink); background:transparent; border:none; outline:none; cursor:pointer; }
 
   .credo{ display:grid; grid-template-columns:repeat(3,1fr); margin-top:24px; border-top:2px solid var(--ink); border-bottom:1px solid var(--hair); }
   .credo .cr{ padding:15px 6px 17px; animation:rise .7s var(--ease) both; }
@@ -126,7 +124,7 @@
         <h1>과학과 활동 아카이브</h1>
         <div class="sub">2027학년도 과학과 행사에 참여한 학생들의 소감문·탐구 활동을 행사가 끝날 때마다 모아 둡니다.</div>
       </div>
-      <div class="yearwrap"><span class="lab">학년도</span><span class="cur">2027</span><a href="../">2026 아카이브 →</a></div>
+      <div class="yearwrap"><label for="yearsel">학년도</label><select id="yearsel"><option>2027학년도</option></select></div>
     </div>
     <div class="credo">
       <div class="cr"><div class="ko"><em>진리</em>를 사랑하고</div><div class="de">묻고 관찰하는 과학의 출발</div><div class="bar"></div></div>
@@ -159,9 +157,16 @@
     <div class="foot">제작 · <b>호남고 조영신</b></div>
   </div>
 
+<script src="../years.js"></script>
 <script src="../../logo.js"></script>
 <script>
 try{ document.getElementById('dashlogo').src = HONAM_LOGO; }catch(e){ document.getElementById('dashlogo').style.display='none'; }
+(function(){
+  var cur="2027", sel=document.getElementById('yearsel');
+  var list=(window.ARCHIVE_YEARS&&window.ARCHIVE_YEARS.length)?window.ARCHIVE_YEARS:[{y:"2027",path:"2027/"},{y:"2026",path:""}];
+  sel.innerHTML=list.map(function(o){return '<option value="'+o.path+'"'+(o.y===cur?' selected':'')+'>'+o.y+'학년도</option>'}).join('');
+  sel.onchange=function(){ location.href='../'+sel.value; };
+})();
 document.querySelectorAll('.tab').forEach(function(b){
   b.addEventListener('click',function(){
     document.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('active',x===b)});

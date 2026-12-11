@@ -380,7 +380,8 @@
     #panel-photos .shead{ margin-bottom:24px; }
     @media(max-width:520px){ .pgal{ grid-template-columns:repeat(auto-fill,minmax(46%,1fr)); } .plight .pl-nav{ width:40px; height:56px; font-size:24px; } }
   </style>
-<style>#rm-dl{display:none!important}</style><style>#somun-zip,#m-hak,#m-dl,.s-dl,label[for="somun-onlysub"],#somun-onlysub{display:none!important}</style></head>
+<style>#rm-dl{display:none!important}</style><style>#somun-zip,#m-hak,#m-dl,.s-dl,label[for="somun-onlysub"],#somun-onlysub{display:none!important}</style><script src="years.js"></script>
+</head>
 <body>
   <div class="logobar"><div class="in">
     <img id="dashlogo" alt="호남고등학교">
@@ -688,7 +689,9 @@ let D = ARCHIVE[year];
 const ysel = $('#yearsel');
 ysel.innerHTML = years.map(y=>`<option value="${y}">${ARCHIVE[y].label||(y+'학년도')}</option>`).join('');
 ysel.value = year;
-ysel.onchange = ()=>{ year=ysel.value; D=ARCHIVE[year]; sFilter='전체'; sGrade='전체'; sOnly=false; sSearch=''; rFilter='전체'; rSearch='';
+(window.ARCHIVE_YEARS||[]).forEach(o=>{ if(ARCHIVE[o.y]) return; const op=document.createElement('option'); op.value=o.y; op.textContent=o.y+'학년도'; op.dataset.go=o.path||'./'; ysel.appendChild(op); });
+[...ysel.options].sort((x,z)=>z.value.localeCompare(x.value)).forEach(op=>ysel.appendChild(op)); ysel.value = year;
+ysel.onchange = ()=>{ const so=ysel.selectedOptions[0]; if(so&&so.dataset.go){ location.href=so.dataset.go; return; } year=ysel.value; D=ARCHIVE[year]; sFilter='전체'; sGrade='전체'; sOnly=false; sSearch=''; rFilter='전체'; rSearch='';
   $('#somun-search').value=''; $('#report-search').value=''; $('#somun-onlysub').checked=false; initAll(); };
 
 /* 탭 */
