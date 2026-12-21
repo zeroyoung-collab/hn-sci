@@ -7,7 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@600;700;900&family=Nanum+Myeongjo:wght@700;800&display=swap" rel="stylesheet">
-<style>  :root{
+<style>
+  :root{
     --navy:#0B3E86; --navy2:#092f66; --gold:#F5B301; --gold-d:#c8920a;
     --green:#1A9A3E; --ink:#101319; --soft:#454c56; --mut:#8a93a1;
     --hair:#E6E4DF; --lt:#eef3fa; --bg:#ffffff;
@@ -285,6 +286,13 @@
     font-size:19px; font-weight:400; cursor:pointer; line-height:1; }
   .rmhead .x:hover{ background:rgba(255,255,255,.16); }
   #rm-frame{ flex:1; width:100%; border:none; background:#c7ccd3; }
+  #rm-pdf{ display:none; flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; background:#c7ccd3; padding:8px 0 24px; }
+  #rm-pdf.on{ display:block; }
+  #rm-pdf canvas{ display:block; width:calc(100% - 16px); height:auto; margin:0 auto 8px; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.18); }
+  #rm-pdf .pg-msg{ text-align:center; font-size:13px; font-weight:700; color:#334; padding:28px 12px; }
+  /* 활동 탭: 가로로만 넘기기(세로 흔들림 방지) */
+  .tabbar .in{ overflow-y:hidden; overscroll-behavior-x:contain; touch-action:pan-x; }
+  .tab::after{ bottom:0; }
 
   .foot{ margin-top:44px; text-align:center; font-size:11px; font-weight:700; color:var(--mut); letter-spacing:.18em;
     border-top:1px solid var(--ink); padding-top:16px; }
@@ -663,6 +671,7 @@
       </div>
     </div>
     <iframe id="rm-frame" title="보고서 미리보기"></iframe>
+    <div id="rm-pdf" aria-label="보고서 미리보기"></div>
   </div></div>
   <div class="rmodal" id="imodal"><div class="rmcard"><div class="rmhead"><div class="tt" id="im-title"></div><div class="bt im-zoom"><button type="button" onclick="imZoom(-0.2)" title="축소">&minus;</button><span id="im-zlabel">100%</span><button type="button" onclick="imZoom(0.2)" title="확대">+</button><button type="button" onclick="imFit()" title="맞춤">맞춤</button><button class="x" id="im-close">&times;</button></div></div><div class="im-body" id="im-body"><div class="im-stage" id="im-stage"></div></div></div></div>
 
@@ -940,7 +949,7 @@ function downloadReport(file){
   const a=document.createElement('a'); a.href=url; a.download=file; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
-function closeReport(){ $('#rmodal').classList.remove('show'); $('#rm-frame').src='about:blank'; if(curBlobUrl){ URL.revokeObjectURL(curBlobUrl); curBlobUrl=null; } }
+function closeReport(){ $('#rmodal').classList.remove('show'); $('#rm-frame').src='about:blank'; $('#rm-frame').style.display=''; pdfJob++; $('#rm-pdf').classList.remove('on'); $('#rm-pdf').innerHTML=''; if(curBlobUrl){ URL.revokeObjectURL(curBlobUrl); curBlobUrl=null; } }
 $('#rm-close').onclick=closeReport;
 $('#rmodal').onclick=e=>{ if(e.target.id==='rmodal') closeReport(); };
 
@@ -1140,13 +1149,42 @@ function renderJutamgu(){
     return `<div class="jm-grp ${T.cls}"><h3><span class="medal">${T.medal}</span>${T.key}<span class="cnt">${items.length}팀</span></h3><div class="rgrid">${cards}</div></div>`;
   }).join('');
 }
+/* 모바일: PDF를 iframe 대신 pdf.js로 모든 쪽을 세로로 그림(모바일 브라우저는 iframe PDF가 첫 쪽만 보이거나 안 보임) */
+function isMobilePdf(){ return window.matchMedia('(pointer:coarse)').matches || window.innerWidth<=900; }
+let pdfjsReady=null, pdfJob=0;
+function loadPdfjs(){
+  if(pdfjsReady) return pdfjsReady;
+  pdfjsReady=new Promise((ok,no)=>{ const sc=document.createElement('script');
+    sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    sc.onload=()=>{ pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; ok(pdfjsLib); };
+    sc.onerror=()=>{ pdfjsReady=null; no(new Error('pdf.js load fail')); }; document.head.appendChild(sc); });
+  return pdfjsReady;
+}
+async function showPdfPages(url){
+  const box=$('#rm-pdf'); const job=++pdfJob;
+  box.innerHTML='<div class="pg-msg">보고서를 불러오는 중…</div>'; box.classList.add('on'); box.scrollTop=0;
+  try{
+    const lib=await loadPdfjs(); const doc=await lib.getDocument(url).promise;
+    if(job!==pdfJob) return; box.innerHTML='';
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    for(let i=1;i<=doc.numPages;i++){
+      if(job!==pdfJob) return;
+      const page=await doc.getPage(i); const w=Math.max(box.clientWidth-16,280);
+      const vp0=page.getViewport({scale:1}); const vp=page.getViewport({scale:w/vp0.width*dpr});
+      const c=document.createElement('canvas'); c.width=Math.floor(vp.width); c.height=Math.floor(vp.height);
+      c.setAttribute('aria-label',i+'쪽'); box.appendChild(c);
+      await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    }
+  }catch(err){ if(job===pdfJob) box.innerHTML='<div class="pg-msg">보고서를 표시하지 못했습니다. 잠시 후 다시 열어 주세요.</div>'; }
+}
 function jmSrc(j,kind){ return kind==='report' ? {file:j.report, dl:j.reportdl, label:'보고서'} : {file:j.ppt, dl:j.pptdl, label:'발표자료'}; }
 function openJutamgu(i,kind){
   const j=JUTAMGU[i]; if(!j) return; const s=jmSrc(j,kind); if(!s.file) return;
   if(curBlobUrl){ URL.revokeObjectURL(curBlobUrl); curBlobUrl=null; }
   $('#rm-title').textContent=j.title+' — '+s.label;
-  $('#rm-frame').src=encodeURI(s.file)+'#toolbar=0&navpanes=0';
   const dl=$('#rm-dl'); dl.href=encodeURI(s.file); dl.setAttribute('download',s.dl);
+  if(isMobilePdf()){ $('#rm-frame').style.display='none'; showPdfPages(encodeURI(s.file)); }
+  else { $('#rm-pdf').classList.remove('on'); $('#rm-frame').style.display=''; $('#rm-frame').src=encodeURI(s.file)+'#toolbar=0&navpanes=0'; }
   $('#rmodal').classList.add('show');
 }
 function downloadJutamgu(i,kind){
